@@ -1,0 +1,693 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>FedHealth — Federated Learning Analytics</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"/>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=DM+Sans:wght@300;400;500;600;700&display=swap" rel="stylesheet"/>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<style>
+/* White & Green theme */
+:root{
+  --bg:#f0f7f2; --surface:#ffffff; --surface2:#e8f5ec; --border:#b6dcc2;
+  --accent:#1a9e50; --accent2:#0f7a3a; --green:#0f7a3a;
+  --yellow:#e08c00; --red:#d63b55; --text:#0d2b18; --muted:#5a8a6e;
+  --mono:'IBM Plex Mono',monospace; --sans:'DM Sans',sans-serif;
+}
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+body{font-family:var(--sans);background:var(--bg);color:var(--text);min-height:100vh;overflow-x:hidden}
+body::before{content:'';position:fixed;inset:0;background-image:linear-gradient(rgba(26,158,80,.07) 1px,transparent 1px),linear-gradient(90deg,rgba(26,158,80,.07) 1px,transparent 1px);background-size:48px 48px;pointer-events:none;z-index:0}
+.layout{display:grid;grid-template-columns:240px 1fr;grid-template-rows:56px 1fr;min-height:100vh;position:relative;z-index:1}
+/* Header */
+header{grid-column:1/-1;display:flex;align-items:center;padding:0 24px;border-bottom:1px solid var(--border);background:rgba(255,255,255,.95);backdrop-filter:blur(12px);gap:20px;position:sticky;top:0;z-index:100}
+.logo{display:flex;align-items:center;gap:10px;font-family:var(--mono);font-size:14px;font-weight:600;letter-spacing:.08em;color:var(--accent);text-transform:uppercase}
+.logo-icon{width:28px;height:28px;background:linear-gradient(135deg,var(--accent),var(--accent2));border-radius:6px;display:flex;align-items:center;justify-content:center;font-size:13px}
+.header-meta{margin-left:auto;display:flex;align-items:center;gap:16px;font-family:var(--mono);font-size:11px;color:var(--muted)}
+#clock{color:var(--accent)}
+.status-badge{padding:4px 10px;border-radius:20px;font-size:11px;font-family:var(--mono);font-weight:500;border:1px solid;transition:all .3s}
+.status-badge.idle{color:var(--muted);border-color:var(--muted)}
+.status-badge.training{color:var(--yellow);border-color:var(--yellow);animation:pbadge .8s ease infinite alternate}
+.status-badge.completed{color:var(--green);border-color:var(--green)}
+.status-badge.error{color:var(--red);border-color:var(--red)}
+@keyframes pbadge{to{box-shadow:0 0 10px currentColor}}
+/* Sidebar */
+aside{background:rgba(232,245,236,.85);border-right:1px solid var(--border);padding:24px 16px;display:flex;flex-direction:column;gap:8px}
+.nav-label{font-family:var(--mono);font-size:10px;letter-spacing:.12em;text-transform:uppercase;color:var(--muted);padding:8px 8px 4px;margin-top:8px}
+.nav-item{display:flex;align-items:center;gap:10px;padding:9px 12px;border-radius:8px;cursor:pointer;color:var(--muted);font-size:13.5px;font-weight:500;transition:all .2s;border:1px solid transparent;user-select:none}
+.nav-item:hover{background:var(--surface);color:var(--text)}
+.nav-item.active{background:rgba(26,158,80,.12);color:var(--accent);border-color:rgba(26,158,80,.35)}
+.nav-icon{width:16px;text-align:center;font-size:14px}
+.config-box{margin-top:auto;background:var(--surface);border:1px solid var(--border);border-radius:10px;padding:14px}
+.config-box h4{font-family:var(--mono);font-size:10px;letter-spacing:.1em;text-transform:uppercase;color:var(--muted);margin-bottom:12px}
+.config-row{display:flex;align-items:center;justify-content:space-between;margin-bottom:10px;font-size:12px}
+.config-row label{color:var(--muted)}
+.config-row input[type=range]{width:70px;accent-color:var(--accent);cursor:pointer}
+.config-val{font-family:var(--mono);font-size:11px;color:var(--accent);min-width:28px;text-align:right}
+/* Main */
+main{padding:24px;overflow-y:auto;display:flex;flex-direction:column;gap:0}
+.page{display:none;flex-direction:column;gap:20px}
+.page.active{display:flex}
+/* Common */
+.section-header{display:flex;align-items:center;justify-content:space-between;margin-bottom:14px}
+.section-title{font-family:var(--mono);font-size:11px;text-transform:uppercase;letter-spacing:.12em;color:var(--muted);display:flex;align-items:center;gap:8px}
+.section-title::before{content:'';display:inline-block;width:3px;height:14px;background:var(--accent);border-radius:2px}
+.card{background:var(--surface);border:1px solid var(--border);border-radius:12px;padding:20px;position:relative;overflow:hidden;transition:border-color .2s}
+.card::after{content:'';position:absolute;inset:0;background:linear-gradient(135deg,rgba(26,158,80,.04) 0%,transparent 60%);pointer-events:none}
+.card:hover{border-color:rgba(26,158,80,.45)}
+.stats-row{display:grid;grid-template-columns:repeat(4,1fr);gap:14px}
+.stat-card{background:var(--surface);border:1px solid var(--border);border-radius:12px;padding:18px 20px;position:relative;overflow:hidden}
+.stat-card .label{font-family:var(--mono);font-size:10px;text-transform:uppercase;letter-spacing:.1em;color:var(--muted);margin-bottom:8px}
+.stat-card .value{font-size:28px;font-weight:700;line-height:1;color:var(--text);transition:all .4s}
+.stat-card .sub{font-size:12px;color:var(--muted);margin-top:4px}
+.stat-card .glow{position:absolute;right:-20px;top:-20px;width:80px;height:80px;border-radius:50%;opacity:.12;filter:blur(20px)}
+.stat-card:nth-child(1) .glow{background:var(--accent)}
+.stat-card:nth-child(2) .glow{background:var(--green)}
+.stat-card:nth-child(3) .glow{background:var(--yellow)}
+.stat-card:nth-child(4) .glow{background:var(--red)}
+.charts-row{display:grid;grid-template-columns:3fr 2fr;gap:14px}
+.chart-wrap{position:relative;height:240px}
+/* Hospitals grid */
+.hospitals-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:12px}
+.hospital-card{background:var(--surface2);border:1px solid var(--border);border-radius:10px;padding:16px;transition:all .25s;position:relative;overflow:hidden}
+.hospital-card.active{border-color:rgba(26,158,80,.5);background:rgba(26,158,80,.06)}
+.hospital-card .hname{font-size:12.5px;font-weight:600;margin-bottom:10px;line-height:1.3}
+.hospital-card .hmeta{font-family:var(--mono);font-size:11px;color:var(--muted);margin-bottom:6px}
+.hospital-card .hacc{font-family:var(--mono);font-size:18px;font-weight:600;color:var(--accent)}
+.hospital-card .hbar{height:3px;background:var(--border);border-radius:2px;margin-top:10px;overflow:hidden}
+.hospital-card .hbar-fill{height:100%;background:linear-gradient(90deg,var(--accent2),var(--accent));border-radius:2px;width:0%;transition:width .6s ease}
+.hospital-card .hpulse{position:absolute;top:12px;right:12px;width:8px;height:8px;border-radius:50%;background:var(--muted)}
+.hospital-card.active .hpulse{background:var(--green);animation:pdot 1s ease infinite}
+@keyframes pdot{0%,100%{box-shadow:0 0 0 0 rgba(15,122,58,.4)}50%{box-shadow:0 0 0 5px rgba(15,122,58,0)}}
+/* Terminal */
+.terminal{background:#f5fff8;border:1px solid var(--border);border-radius:12px;overflow:hidden}
+.terminal-bar{display:flex;align-items:center;gap:8px;padding:10px 14px;background:var(--surface);border-bottom:1px solid var(--border)}
+.dot{width:10px;height:10px;border-radius:50%}
+.dot-r{background:#ff5f56}.dot-y{background:#ffbd2e}.dot-g{background:#27c93f}
+.terminal-title{font-family:var(--mono);font-size:11px;color:var(--muted);margin-left:6px}
+#log-output{font-family:var(--mono);font-size:12px;line-height:1.7;padding:14px 16px;height:220px;overflow-y:auto;color:#1a6635}
+.log-line{animation:fadeIn .2s ease}
+.log-line.round{color:var(--accent)}.log-line.error{color:var(--red)}.log-line.success{color:var(--green)}
+@keyframes fadeIn{from{opacity:0;transform:translateY(2px)}}
+/* Progress */
+.progress-wrap{background:var(--border);border-radius:4px;height:6px;overflow:hidden;margin-bottom:6px}
+#progress-bar{height:100%;width:0%;background:linear-gradient(90deg,var(--accent2),var(--accent));border-radius:4px;transition:width .5s ease;position:relative}
+#progress-bar::after{content:'';position:absolute;right:0;top:0;bottom:0;width:30px;background:linear-gradient(90deg,transparent,rgba(255,255,255,.4));animation:shimmer 1.2s ease infinite}
+@keyframes shimmer{0%,100%{opacity:0}50%{opacity:1}}
+.round-strip{display:flex;gap:4px;flex-wrap:wrap}
+.round-pip{width:24px;height:24px;border-radius:4px;background:var(--surface2);border:1px solid var(--border);display:flex;align-items:center;justify-content:center;font-family:var(--mono);font-size:9px;color:var(--muted);transition:all .3s}
+.round-pip.done{background:rgba(26,158,80,.12);border-color:var(--accent);color:var(--accent)}
+.round-pip.active{background:rgba(26,158,80,.22);border-color:var(--accent);color:var(--accent2);animation:pbadge .6s ease infinite alternate}
+/* Privacy panel */
+.privacy-panel{background:linear-gradient(135deg,rgba(15,122,58,.07),rgba(26,158,80,.04));border:1px solid rgba(26,158,80,.25);border-radius:12px;padding:18px 20px;display:flex;align-items:center;gap:16px}
+.privacy-icon{font-size:28px;flex-shrink:0}
+.privacy-text h4{font-size:14px;font-weight:600;color:var(--green);margin-bottom:4px}
+.privacy-text p{font-size:12.5px;color:var(--muted);line-height:1.5}
+.privacy-stats{margin-left:auto;text-align:right;font-family:var(--mono);font-size:11px;color:var(--muted);flex-shrink:0}
+.privacy-stats span{color:var(--green)}
+/* Comparison */
+.comparison-row{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.cmp-card{background:var(--surface2);border:1px solid var(--border);border-radius:10px;padding:18px;text-align:center}
+.cmp-label{font-family:var(--mono);font-size:10px;text-transform:uppercase;letter-spacing:.1em;color:var(--muted);margin-bottom:8px}
+.cmp-value{font-size:32px;font-weight:700;font-family:var(--mono);transition:all .4s}
+.cmp-sub{font-size:12px;color:var(--muted);margin-top:4px}
+.cmp-card.federated .cmp-value{color:var(--accent)}
+.cmp-card.centralized .cmp-value{color:var(--yellow)}
+/* Buttons */
+.btn-train{display:inline-flex;align-items:center;justify-content:center;gap:10px;padding:12px 20px;background:linear-gradient(135deg,var(--accent2),var(--accent));color:#fff;font-family:var(--mono);font-size:12px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;border:none;border-radius:8px;cursor:pointer;transition:all .2s;box-shadow:0 0 20px rgba(26,158,80,.25);width:100%}
+.btn-train:hover:not(:disabled){transform:translateY(-1px);box-shadow:0 4px 30px rgba(26,158,80,.4)}
+.btn-train:disabled{opacity:.5;cursor:not-allowed;transform:none}
+.btn-reset{display:inline-flex;align-items:center;justify-content:center;gap:8px;padding:10px 20px;background:transparent;color:var(--muted);font-family:var(--mono);font-size:12px;font-weight:500;letter-spacing:.05em;border:1px solid var(--border);border-radius:8px;cursor:pointer;transition:all .2s;width:100%}
+.btn-reset:hover:not(:disabled){border-color:var(--muted);color:var(--text)}
+.btn-reset:disabled{opacity:.4;cursor:not-allowed}
+.spinner{width:14px;height:14px;border:2px solid rgba(255,255,255,.3);border-top-color:#fff;border-radius:50%;display:none;animation:spin .6s linear infinite}
+.spinning .spinner{display:block}
+@keyframes spin{to{transform:rotate(360deg)}}
+/* Table */
+.hosp-tr{border-bottom:1px solid var(--border)}
+.hosp-tr td{padding:10px 12px;font-size:13px;vertical-align:middle}
+.hosp-tr:last-child{border-bottom:none}
+.hosp-tr:hover{background:var(--surface2)}
+.acc-bar-row{display:flex;align-items:center;gap:10px}
+.acc-mini-bar{flex:1;height:6px;background:var(--border);border-radius:3px;overflow:hidden}
+.acc-mini-fill{height:100%;background:linear-gradient(90deg,var(--accent2),var(--accent));border-radius:3px;transition:width .6s ease}
+::-webkit-scrollbar{width:5px;height:5px}
+::-webkit-scrollbar-thumb{background:var(--border);border-radius:3px}
+</style>
+</head>
+<body>
+<div class="layout">
+
+<!-- HEADER -->
+<header>
+  <div class="logo"><div class="logo-icon">🏥</div>FedHealth</div>
+  <span style="color:var(--muted);font-size:12px;font-family:var(--mono);margin-left:4px">/ Federated Learning Healthcare Analytics</span>
+  <div class="header-meta">
+    <span id="clock">00:00:00</span>
+    <span id="user-info" style="font-family:var(--mono);font-size:11px;color:var(--muted);background:var(--surface2);border:1px solid var(--border);padding:4px 12px;border-radius:20px">&#128100; loading...</span>
+    <span id="status-badge" class="status-badge idle">● IDLE</span>
+    <button onclick="doLogout()" style="padding:5px 14px;background:transparent;border:1px solid var(--border);border-radius:6px;font-family:var(--mono);font-size:11px;color:var(--muted);cursor:pointer;transition:all .2s" onmouseover="this.style.borderColor='#d63b55';this.style.color='#d63b55'" onmouseout="this.style.borderColor='var(--border)';this.style.color='var(--muted)'">&#10005; Logout</button>
+  </div>
+</header>
+
+<!-- SIDEBAR -->
+<aside>
+  <span class="nav-label">Dashboard</span>
+  <div class="nav-item active" onclick="switchPage('overview')"  data-page="overview" ><span class="nav-icon">📊</span> Overview</div>
+  <div class="nav-item"        onclick="switchPage('hospitals')" data-page="hospitals"><span class="nav-icon">🏥</span> Hospitals</div>
+  <div class="nav-item"        onclick="switchPage('privacy')"   data-page="privacy"  ><span class="nav-icon">🔐</span> Privacy</div>
+  <div class="nav-item"        onclick="switchPage('analytics')" data-page="analytics"><span class="nav-icon">📈</span> Analytics</div>
+  <span class="nav-label">Configuration</span>
+  <div class="config-box">
+    <h4>Hyperparameters</h4>
+    <div class="config-row"><label>Clients</label>
+      <input type="range" id="cfg-clients" min="3" max="5" value="5" oninput="document.getElementById('val-clients').textContent=this.value"/>
+      <span class="config-val" id="val-clients">5</span></div>
+    <div class="config-row"><label>Rounds</label>
+      <input type="range" id="cfg-rounds" min="5" max="15" value="10" oninput="document.getElementById('val-rounds').textContent=this.value"/>
+      <span class="config-val" id="val-rounds">10</span></div>
+    <div class="config-row"><label>Epochs/Rd</label>
+      <input type="range" id="cfg-epochs" min="2" max="10" value="5" oninput="document.getElementById('val-epochs').textContent=this.value"/>
+      <span class="config-val" id="val-epochs">5</span></div>
+    <div class="config-row"><label>DP Noise</label>
+      <input type="range" id="cfg-noise" min="1" max="20" value="1" oninput="document.getElementById('val-noise').textContent=(this.value/100).toFixed(2)"/>
+      <span class="config-val" id="val-noise">0.01</span></div>
+    <div style="margin-top:14px;display:flex;gap:8px;flex-direction:column">
+      <button class="btn-train" id="btn-train" onclick="startTraining()">
+        <span class="spinner" id="spinner"></span><span id="btn-label">&#9654; Start Training</span>
+      </button>
+      <button class="btn-reset" id="btn-reset" onclick="resetState()" disabled>&#8635; Reset</button>
+    </div>
+  </div>
+</aside>
+
+<!-- MAIN -->
+<main>
+
+<!-- === PAGE: OVERVIEW === -->
+<div id="page-overview" class="page active">
+  <div class="stats-row">
+    <div class="stat-card"><div class="glow"></div><div class="label">Global Accuracy</div><div class="value" id="stat-acc">&#8212;</div><div class="sub">Federated model</div></div>
+    <div class="stat-card"><div class="glow"></div><div class="label">Training Round</div><div class="value" id="stat-round">0 / 0</div><div class="sub">Current progress</div></div>
+    <div class="stat-card"><div class="glow"></div><div class="label">Active Hospitals</div><div class="value" id="stat-clients">0</div><div class="sub">Federated clients</div></div>
+    <div class="stat-card"><div class="glow"></div><div class="label">Global Loss</div><div class="value" id="stat-loss">&#8212;</div><div class="sub">Cross-entropy</div></div>
+  </div>
+  <div class="card">
+    <div class="section-header">
+      <div class="section-title">Training Progress</div>
+      <span id="progress-pct" style="font-family:var(--mono);font-size:12px;color:var(--accent)">0%</span>
+    </div>
+    <div class="progress-wrap"><div id="progress-bar"></div></div>
+    <div class="round-strip" id="round-strip"></div>
+  </div>
+  <div class="charts-row">
+    <div class="card">
+      <div class="section-header"><div class="section-title">Accuracy &amp; Loss over Rounds</div></div>
+      <div class="chart-wrap"><canvas id="accuracy-chart"></canvas></div>
+    </div>
+    <div class="card">
+      <div class="section-header"><div class="section-title">Federated vs Centralised</div></div>
+      <div class="comparison-row" style="margin-top:12px">
+        <div class="cmp-card federated"><div class="cmp-label">&#128274; Federated</div><div class="cmp-value" id="cmp-fed">&#8212;</div><div class="cmp-sub">Privacy-preserving</div></div>
+        <div class="cmp-card centralized"><div class="cmp-label">&#9888;&#65039; Centralised</div><div class="cmp-value" id="cmp-cen">&#8212;</div><div class="cmp-sub">Data pooled</div></div>
+      </div>
+      <div style="margin-top:16px"><div class="chart-wrap" style="height:110px"><canvas id="bar-chart"></canvas></div></div>
+    </div>
+  </div>
+  <div>
+    <div class="section-header">
+      <div class="section-title">Hospital Clients</div>
+      <span style="font-family:var(--mono);font-size:11px;color:var(--muted)">Latest round contribution</span>
+    </div>
+    <div class="hospitals-grid" id="hospitals-grid">
+      <div style="color:var(--muted);font-size:13px;padding:12px 0">Start training to see hospital contributions.</div>
+    </div>
+  </div>
+  <div class="privacy-panel">
+    <div class="privacy-icon">&#128272;</div>
+    <div class="privacy-text">
+      <h4>Differential Privacy &#8212; Gaussian Mechanism</h4>
+      <p>Raw patient data <strong>never leaves</strong> each hospital. Only gradient updates are shared, with calibrated Gaussian noise added before aggregation, ensuring (&#949;, &#948;)-DP guarantees.</p>
+    </div>
+    <div class="privacy-stats">
+      <div>&#949; epsilon <span id="priv-eps">&#8212;</span></div>
+      <div>&#948; delta <span id="priv-delta">&#8212;</span></div>
+      <div>Noise &#963; <span id="priv-sigma">&#8212;</span></div>
+      <div>Mechanism <span id="priv-mech">&#8212;</span></div>
+    </div>
+  </div>
+  <div class="terminal">
+    <div class="terminal-bar">
+      <div class="dot dot-r"></div><div class="dot dot-y"></div><div class="dot dot-g"></div>
+      <span class="terminal-title">federated_training.log &#8212; system output</span>
+    </div>
+    <div id="log-output"><div class="log-line" style="color:var(--muted)">Waiting for training to start&#8230;</div></div>
+  </div>
+</div>
+
+<!-- === PAGE: HOSPITALS === -->
+<div id="page-hospitals" class="page">
+  <div class="section-header">
+    <div class="section-title">Hospital Client Details</div>
+    <span style="font-family:var(--mono);font-size:11px;color:var(--muted)">Per-client metrics &#8212; latest round</span>
+  </div>
+  <div class="stats-row">
+    <div class="stat-card"><div class="glow"></div><div class="label">Total Hospitals</div><div class="value" id="hosp-total">0</div><div class="sub">Federated clients</div></div>
+    <div class="stat-card"><div class="glow"></div><div class="label">Total Samples</div><div class="value" id="hosp-samples">0</div><div class="sub">Combined dataset</div></div>
+    <div class="stat-card"><div class="glow"></div><div class="label">Best Hospital</div><div class="value" id="hosp-best" style="font-size:14px;line-height:1.3">&#8212;</div><div class="sub">Highest local acc</div></div>
+    <div class="stat-card"><div class="glow"></div><div class="label">Avg Local Acc</div><div class="value" id="hosp-avg">&#8212;</div><div class="sub">Mean accuracy</div></div>
+  </div>
+  <div class="card">
+    <div class="section-header"><div class="section-title">Client Contribution Table</div></div>
+    <div style="overflow-x:auto">
+      <table style="width:100%;border-collapse:collapse">
+        <thead><tr style="border-bottom:2px solid var(--border)">
+          <th style="text-align:left;padding:10px 12px;font-family:var(--mono);font-size:10px;text-transform:uppercase;letter-spacing:.08em;color:var(--muted);font-weight:500">Hospital</th>
+          <th style="text-align:center;padding:10px 12px;font-family:var(--mono);font-size:10px;text-transform:uppercase;letter-spacing:.08em;color:var(--muted);font-weight:500">Samples</th>
+          <th style="text-align:center;padding:10px 12px;font-family:var(--mono);font-size:10px;text-transform:uppercase;letter-spacing:.08em;color:var(--muted);font-weight:500">Local Accuracy</th>
+          <th style="text-align:center;padding:10px 12px;font-family:var(--mono);font-size:10px;text-transform:uppercase;letter-spacing:.08em;color:var(--muted);font-weight:500">Loss</th>
+          <th style="text-align:center;padding:10px 12px;font-family:var(--mono);font-size:10px;text-transform:uppercase;letter-spacing:.08em;color:var(--muted);font-weight:500">Weight Share</th>
+          <th style="text-align:center;padding:10px 12px;font-family:var(--mono);font-size:10px;text-transform:uppercase;letter-spacing:.08em;color:var(--muted);font-weight:500">Status</th>
+        </tr></thead>
+        <tbody id="hosp-table-body">
+          <tr><td colspan="6" style="text-align:center;padding:28px;color:var(--muted);font-family:var(--mono);font-size:12px">Run training first to populate hospital data.</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+  <div class="card">
+    <div class="section-header"><div class="section-title">Local Accuracy Comparison</div></div>
+    <div id="hosp-bars" style="display:flex;flex-direction:column;gap:14px">
+      <p style="color:var(--muted);font-size:13px;font-family:var(--mono)">Start training to see per-hospital accuracy.</p>
+    </div>
+  </div>
+  <div class="card">
+    <div class="section-header"><div class="section-title">Per-Client Accuracy &#8212; All Rounds</div></div>
+    <div class="chart-wrap" style="height:260px"><canvas id="hosp-rounds-chart"></canvas></div>
+  </div>
+</div>
+
+<!-- === PAGE: PRIVACY === -->
+<div id="page-privacy" class="page">
+  <div class="section-header"><div class="section-title">Differential Privacy Dashboard</div></div>
+  <div class="stats-row">
+    <div class="stat-card"><div class="glow"></div><div class="label">Epsilon (&#949;)</div><div class="value" id="priv-page-eps">&#8212;</div><div class="sub">Privacy budget used</div></div>
+    <div class="stat-card"><div class="glow"></div><div class="label">Delta (&#948;)</div><div class="value" id="priv-page-delta">&#8212;</div><div class="sub">Failure probability</div></div>
+    <div class="stat-card"><div class="glow"></div><div class="label">Noise Sigma (&#963;)</div><div class="value" id="priv-page-sigma">&#8212;</div><div class="sub">Gaussian std-dev</div></div>
+    <div class="stat-card"><div class="glow"></div><div class="label">Mechanism</div><div class="value" id="priv-page-mech" style="font-size:16px">&#8212;</div><div class="sub">DP algorithm</div></div>
+  </div>
+  <div class="card" style="background:linear-gradient(135deg,rgba(15,122,58,.06),rgba(26,158,80,.03));border-color:rgba(26,158,80,.2)">
+    <div class="section-header"><div class="section-title">How Privacy Works in This System</div></div>
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:24px;font-size:13.5px;line-height:1.7;color:var(--muted)">
+      <div>
+        <h4 style="color:var(--accent);font-size:13px;margin-bottom:6px">&#128274; Data Never Leaves Hospitals</h4>
+        <p>Raw patient records remain on each hospital's local servers at all times. Only model weight updates are transmitted to the aggregation server, never raw patient data.</p><br/>
+        <h4 style="color:var(--accent);font-size:13px;margin-bottom:6px">&#128208; Gradient Clipping</h4>
+        <p>Before noise is added, each client's weight update is clipped so its L2 norm is at most 1.0. This bounds the sensitivity, limiting how much any single patient can influence the global model.</p>
+      </div>
+      <div>
+        <h4 style="color:var(--accent);font-size:13px;margin-bottom:6px">&#128266; Gaussian Noise Injection</h4>
+        <p>Calibrated Gaussian noise N(0, &#963;&#178;I) is added to every client's weights before aggregation. This ensures no individual's data can be reverse-engineered from the shared model.</p><br/>
+        <h4 style="color:var(--accent);font-size:13px;margin-bottom:6px">&#128202; (&#949;, &#948;)-DP Guarantee</h4>
+        <p>The final guarantee is expressed as (&#949;, &#948;)-differential privacy. Smaller &#949; = stronger privacy. Computed via a simplified Renyi-DP accountant across all training rounds.</p>
+      </div>
+    </div>
+  </div>
+  <div class="charts-row">
+    <div class="card">
+      <div class="section-header"><div class="section-title">Privacy vs Accuracy Trade-off</div></div>
+      <div class="chart-wrap" style="height:220px"><canvas id="privacy-tradeoff-chart"></canvas></div>
+    </div>
+    <div class="card">
+      <div class="section-header"><div class="section-title">DP Parameter Summary</div></div>
+      <div style="display:flex;flex-direction:column;gap:12px;padding-top:6px">
+        <div style="background:var(--surface2);border:1px solid var(--border);border-radius:8px;padding:14px">
+          <div style="font-family:var(--mono);font-size:10px;text-transform:uppercase;letter-spacing:.1em;color:var(--muted);margin-bottom:4px">Clip Norm (L2)</div>
+          <div style="font-size:24px;font-weight:700;color:var(--text)">1.0</div>
+          <div style="font-size:11px;color:var(--muted);margin-top:2px">Max gradient sensitivity bound</div>
+        </div>
+        <div style="background:var(--surface2);border:1px solid var(--border);border-radius:8px;padding:14px">
+          <div style="font-family:var(--mono);font-size:10px;text-transform:uppercase;letter-spacing:.1em;color:var(--muted);margin-bottom:4px">Noise Per Round</div>
+          <div style="font-size:24px;font-weight:700;color:var(--accent)" id="priv-noise-per-round">&#8212;</div>
+          <div style="font-size:11px;color:var(--muted);margin-top:2px">&#963; x clip_norm injected each round</div>
+        </div>
+        <div style="background:var(--surface2);border:1px solid var(--border);border-radius:8px;padding:14px">
+          <div style="font-family:var(--mono);font-size:10px;text-transform:uppercase;letter-spacing:.1em;color:var(--muted);margin-bottom:4px">Privacy Accountant</div>
+          <div style="font-size:16px;font-weight:700;color:var(--text)">Renyi-DP (approx.)</div>
+          <div style="font-size:11px;color:var(--muted);margin-top:2px">Simplified RDP over all rounds</div>
+        </div>
+      </div>
+    </div>
+  </div>
+  <div class="card">
+    <div class="section-header"><div class="section-title">Accuracy per Round (Noise Impact)</div></div>
+    <div class="chart-wrap" style="height:220px"><canvas id="privacy-noise-chart"></canvas></div>
+  </div>
+</div>
+
+<!-- === PAGE: ANALYTICS === -->
+<div id="page-analytics" class="page">
+  <div class="section-header">
+    <div class="section-title">Advanced Analytics</div>
+    <span style="font-family:var(--mono);font-size:11px;color:var(--muted)">Model convergence &amp; performance deep-dive</span>
+  </div>
+  <div class="stats-row">
+    <div class="stat-card"><div class="glow"></div><div class="label">Accuracy Gain</div><div class="value" id="ana-gain">&#8212;</div><div class="sub">Round 1 to Final</div></div>
+    <div class="stat-card"><div class="glow"></div><div class="label">Loss Reduction</div><div class="value" id="ana-loss-drop">&#8212;</div><div class="sub">Total drop</div></div>
+    <div class="stat-card"><div class="glow"></div><div class="label">Convergence Rd</div><div class="value" id="ana-conv">&#8212;</div><div class="sub">&gt;85% accuracy</div></div>
+    <div class="stat-card"><div class="glow"></div><div class="label">FL vs Central Gap</div><div class="value" id="ana-gap">&#8212;</div><div class="sub">Accuracy difference</div></div>
+  </div>
+  <div class="card">
+    <div class="section-header"><div class="section-title">Convergence Curve &#8212; All Rounds</div></div>
+    <div class="chart-wrap" style="height:260px"><canvas id="ana-conv-chart"></canvas></div>
+  </div>
+  <div class="charts-row">
+    <div class="card">
+      <div class="section-header"><div class="section-title">Round-over-Round Accuracy Delta</div></div>
+      <div class="chart-wrap" style="height:200px"><canvas id="ana-delta-chart"></canvas></div>
+    </div>
+    <div class="card">
+      <div class="section-header"><div class="section-title">Training Summary</div></div>
+      <div id="ana-summary" style="display:flex;flex-direction:column;gap:0;padding-top:6px">
+        <p style="color:var(--muted);font-family:var(--mono);font-size:12px">Run training to see analytics.</p>
+      </div>
+    </div>
+  </div>
+  <div class="card">
+    <div class="section-header"><div class="section-title">Federated vs Centralised &#8212; Detailed Comparison</div></div>
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:24px;align-items:start">
+      <div class="chart-wrap" style="height:220px"><canvas id="ana-bar-chart"></canvas></div>
+      <div style="display:flex;flex-direction:column;gap:12px;font-size:13px;color:var(--muted);line-height:1.65;padding-top:8px">
+        <p><strong style="color:var(--accent)">Federated Learning</strong> achieves competitive accuracy without centralising patient data. Each hospital only contributes local model updates.</p>
+        <p><strong style="color:var(--yellow)">Centralised baseline</strong> pools all data on one server &#8212; higher accuracy but violates HIPAA and GDPR healthcare privacy regulations.</p>
+        <p>The gap represents the <em>privacy cost</em> &#8212; accuracy traded for compliance and patient safety.</p>
+        <div style="background:rgba(26,158,80,.08);border:1px solid rgba(26,158,80,.25);border-radius:8px;padding:14px;margin-top:4px">
+          <div style="font-family:var(--mono);font-size:10px;text-transform:uppercase;letter-spacing:.1em;color:var(--accent);margin-bottom:4px">Privacy Cost</div>
+          <div style="font-size:28px;font-weight:700;color:var(--text)" id="ana-privacy-cost">&#8212;</div>
+          <div style="font-size:11px;color:var(--muted)">accuracy points sacrificed for privacy</div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+</main>
+</div>
+
+<script>
+const API='';
+let pollTimer=null,accChart=null,barChart=null;
+let hospRoundsChart=null,privTradeoffChart=null,privNoiseChart=null;
+let anaConvChart=null,anaDeltaChart=null,anaBarChart=null;
+let knownLogs=0,knownRounds=0,allMetrics=[],allClients=[],centralAcc=null,privacyRep=null;
+
+/* Clock */
+function updateClock(){document.getElementById('clock').textContent=new Date().toTimeString().slice(0,8);}
+setInterval(updateClock,1000);updateClock();
+
+/* Navigation */
+function switchPage(name){
+  document.querySelectorAll('.nav-item').forEach(el=>el.classList.toggle('active',el.dataset.page===name));
+  document.querySelectorAll('.page').forEach(el=>el.classList.toggle('active',el.id==='page-'+name));
+  if(name==='hospitals') refreshHospitalsPage();
+  if(name==='privacy')   refreshPrivacyPage();
+  if(name==='analytics') refreshAnalyticsPage();
+}
+
+/* Chart helpers */
+const GC='rgba(182,220,194,.6)';
+const CDEF={responsive:true,maintainAspectRatio:false,plugins:{legend:{labels:{color:'#5a8a6e',font:{family:"'IBM Plex Mono'",size:11}}}}};
+function xS(){return{grid:{color:GC},ticks:{color:'#5a8a6e',font:{family:"'IBM Plex Mono'",size:10}}};}
+function yS(min,max,col,pct){return{min,max,grid:{color:GC},ticks:{color:col||'#5a8a6e',font:{family:"'IBM Plex Mono'",size:10},callback:pct?v=>(v*100).toFixed(0)+'%':undefined}};}
+
+/* Init overview charts */
+function initCharts(){
+  accChart=new Chart(document.getElementById('accuracy-chart'),{type:'line',
+    data:{labels:[],datasets:[
+      {label:'Accuracy',data:[],borderColor:'#1a9e50',backgroundColor:'rgba(26,158,80,.10)',borderWidth:2,pointRadius:4,pointBackgroundColor:'#1a9e50',tension:.35,fill:true,yAxisID:'y'},
+      {label:'Loss',data:[],borderColor:'#e08c00',backgroundColor:'rgba(224,140,0,.06)',borderWidth:2,pointRadius:4,pointBackgroundColor:'#e08c00',tension:.35,fill:false,yAxisID:'y1',borderDash:[4,3]}
+    ]},
+    options:{...CDEF,interaction:{mode:'index',intersect:false},scales:{x:xS(),
+      y:{type:'linear',position:'left',min:0,max:1,grid:{color:GC},ticks:{color:'#1a9e50',font:{family:"'IBM Plex Mono'",size:10},callback:v=>(v*100).toFixed(0)+'%'}},
+      y1:{type:'linear',position:'right',grid:{drawOnChartArea:false},ticks:{color:'#e08c00',font:{family:"'IBM Plex Mono'",size:10},callback:v=>v.toFixed(2)}}}}
+  });
+  barChart=new Chart(document.getElementById('bar-chart'),{type:'bar',
+    data:{labels:['Federated','Centralised'],datasets:[{data:[0,0],backgroundColor:['rgba(26,158,80,.25)','rgba(224,140,0,.25)'],borderColor:['#1a9e50','#e08c00'],borderWidth:2,borderRadius:6}]},
+    options:{...CDEF,plugins:{legend:{display:false}},scales:{x:{grid:{display:false},ticks:{color:'#5a8a6e',font:{family:"'IBM Plex Mono'",size:10}}},y:yS(0,1,'#5a8a6e',true)}}
+  });
+}
+
+/* Status badge */
+function setBadge(s){
+  const b=document.getElementById('status-badge');
+  b.className='status-badge '+s;
+  b.textContent={idle:'● IDLE',training:'◉ TRAINING',completed:'✓ COMPLETE',error:'✕ ERROR'}[s]||s.toUpperCase();
+}
+
+/* Logs */
+function appendLogs(logs){
+  const out=document.getElementById('log-output');
+  if(knownLogs===0) out.innerHTML='';
+  logs.slice(knownLogs).forEach(line=>{
+    const d=document.createElement('div');
+    d.className='log-line'+(line.includes('Round')&&line.includes('──')?' round':'')+(line.includes('ERROR')?' error':'')+(line.includes('✓')||line.includes('complete')?' success':'');
+    d.textContent=line; out.appendChild(d);
+  });
+  knownLogs=logs.length; out.scrollTop=out.scrollHeight;
+}
+
+/* Round pips */
+function buildPips(t){
+  const s=document.getElementById('round-strip');s.innerHTML='';
+  for(let i=1;i<=t;i++){const p=document.createElement('div');p.className='round-pip';p.id='pip-'+i;p.textContent=i;s.appendChild(p);}
+}
+function updatePips(cur,total){
+  if(!document.getElementById('pip-1')&&total>0) buildPips(total);
+  for(let i=1;i<=total;i++){const p=document.getElementById('pip-'+i);if(!p)continue;p.className='round-pip'+(i<cur?' done':i===cur?' active':'');}
+}
+
+/* Hospital cards on overview */
+function renderHospitals(clients){
+  const g=document.getElementById('hospitals-grid');g.innerHTML='';
+  clients.forEach(c=>{
+    const pct=Math.round(c.accuracy*100);
+    const el=document.createElement('div');el.className='hospital-card active';
+    el.innerHTML=`<div class="hpulse"></div><div class="hname">${c.name}</div><div class="hmeta">H${String(c.id).padStart(2,'0')} &middot; ${c.n_samples} samples</div><div class="hacc">${pct}%</div><div class="hmeta" style="margin-top:4px">Loss: ${c.loss.toFixed(4)}</div><div class="hbar"><div class="hbar-fill" style="width:${pct}%"></div></div>`;
+    g.appendChild(el);
+  });
+  document.getElementById('stat-clients').textContent=clients.length;
+}
+
+/* Polling */
+async function poll(){
+  try{
+    const r=await fetch(API+'/api/status',{credentials:'include'});
+    if(r.status===401){ clearInterval(pollTimer); window.location.href='/login'; return; }
+    const d=await r.json();
+    setBadge(d.status);appendLogs(d.logs||[]);
+    document.getElementById('stat-round').textContent=`${d.current_round} / ${d.total_rounds}`;
+    document.getElementById('progress-bar').style.width=d.progress_pct+'%';
+    document.getElementById('progress-pct').textContent=d.progress_pct+'%';
+    updatePips(d.current_round,d.total_rounds);
+    const metrics=d.round_metrics||[];
+    if(metrics.length>knownRounds){
+      metrics.slice(knownRounds).forEach(m=>{accChart.data.labels.push('R'+m.round);accChart.data.datasets[0].data.push(m.accuracy);accChart.data.datasets[1].data.push(m.loss);});
+      accChart.update('active');knownRounds=metrics.length;
+      const l=metrics[metrics.length-1];
+      document.getElementById('stat-acc').textContent=(l.accuracy*100).toFixed(1)+'%';
+      document.getElementById('stat-loss').textContent=l.loss.toFixed(4);
+      document.getElementById('cmp-fed').textContent=(l.accuracy*100).toFixed(1)+'%';
+      barChart.data.datasets[0].data[0]=l.accuracy;barChart.update();
+    }
+    allMetrics=metrics;
+    if((d.client_stats||[]).length){allClients=d.client_stats;renderHospitals(allClients);}
+    if(d.status==='completed'||d.status==='error'){
+      clearInterval(pollTimer);pollTimer=null;
+      // Render all rounds at once if we missed them
+      if(metrics.length>0&&knownRounds===0){
+        metrics.forEach(m=>{accChart.data.labels.push('R'+m.round);accChart.data.datasets[0].data.push(m.accuracy);accChart.data.datasets[1].data.push(m.loss);});
+        accChart.update();knownRounds=metrics.length;
+        const l=metrics[metrics.length-1];
+        document.getElementById('stat-acc').textContent=(l.accuracy*100).toFixed(1)+'%';
+        document.getElementById('stat-loss').textContent=l.loss.toFixed(4);
+        document.getElementById('cmp-fed').textContent=(l.accuracy*100).toFixed(1)+'%';
+        barChart.data.datasets[0].data[0]=l.accuracy;barChart.update();
+        allMetrics=metrics;
+      }
+      if((d.client_stats||[]).length){allClients=d.client_stats;renderHospitals(allClients);}
+      fetchResults();setTrainingUI(false);
+    }
+  }catch(e){console.error(e);}
+}
+
+async function fetchResults(){
+  try{
+    const d=await(await fetch(API+'/api/results',{credentials:'include'})).json();
+    if(d.centralized_accuracy!=null){
+      centralAcc=d.centralized_accuracy;
+      document.getElementById('cmp-cen').textContent=(centralAcc*100).toFixed(1)+'%';
+      barChart.data.datasets[0].data[1]=centralAcc;barChart.update();
+    }
+    if(d.privacy_report){
+      privacyRep=d.privacy_report;const p=privacyRep;
+      document.getElementById('priv-eps').textContent=p.epsilon;
+      document.getElementById('priv-delta').textContent=p.delta;
+      document.getElementById('priv-sigma').textContent=p.noise_multiplier;
+      document.getElementById('priv-mech').textContent=p.mechanism;
+    }
+  }catch(e){console.error(e);}
+}
+
+/* ── Hospitals page ── */
+function refreshHospitalsPage(){
+  if(!allClients.length)return;
+  const total=allClients.length,totalS=allClients.reduce((s,c)=>s+c.n_samples,0);
+  const best=allClients.reduce((a,b)=>a.accuracy>b.accuracy?a:b);
+  const avgAcc=allClients.reduce((s,c)=>s+c.accuracy,0)/total;
+  document.getElementById('hosp-total').textContent=total;
+  document.getElementById('hosp-samples').textContent=totalS;
+  document.getElementById('hosp-best').textContent=best.name.split(' ')[0]+' '+(best.accuracy*100).toFixed(0)+'%';
+  document.getElementById('hosp-avg').textContent=(avgAcc*100).toFixed(1)+'%';
+  const tbody=document.getElementById('hosp-table-body');tbody.innerHTML='';
+  allClients.forEach(c=>{
+    const pct=(c.accuracy*100).toFixed(1),share=((c.n_samples/totalS)*100).toFixed(1);
+    const tr=document.createElement('tr');tr.className='hosp-tr';
+    tr.innerHTML=`<td><strong>${c.name}</strong><br/><span style="font-family:var(--mono);font-size:10px;color:var(--muted)">H${String(c.id).padStart(2,'0')}</span></td>
+      <td style="text-align:center;font-family:var(--mono)">${c.n_samples}</td>
+      <td style="text-align:center"><div class="acc-bar-row"><span style="font-family:var(--mono);font-size:12px;color:var(--accent);min-width:42px">${pct}%</span><div class="acc-mini-bar"><div class="acc-mini-fill" style="width:${pct}%"></div></div></div></td>
+      <td style="text-align:center;font-family:var(--mono);color:var(--yellow)">${c.loss.toFixed(4)}</td>
+      <td style="text-align:center;font-family:var(--mono)">${share}%</td>
+      <td style="text-align:center"><span style="background:rgba(26,158,80,.12);color:var(--accent);border:1px solid rgba(26,158,80,.3);border-radius:12px;padding:2px 10px;font-family:var(--mono);font-size:10px">Active</span></td>`;
+    tbody.appendChild(tr);
+  });
+  const barsDiv=document.getElementById('hosp-bars');barsDiv.innerHTML='';
+  allClients.forEach(c=>{
+    const pct=(c.accuracy*100).toFixed(1);
+    barsDiv.innerHTML+=`<div><div style="display:flex;justify-content:space-between;margin-bottom:5px"><span style="font-size:13px;font-weight:600">${c.name}</span><span style="font-family:var(--mono);font-size:13px;color:var(--accent)">${pct}%</span></div><div style="height:8px;background:var(--border);border-radius:4px;overflow:hidden"><div style="height:100%;width:${pct}%;background:linear-gradient(90deg,var(--accent2),var(--accent));border-radius:4px"></div></div><div style="font-family:var(--mono);font-size:10px;color:var(--muted);margin-top:3px">${c.n_samples} samples &middot; Loss: ${c.loss.toFixed(4)}</div></div>`;
+  });
+  if(hospRoundsChart){hospRoundsChart.destroy();hospRoundsChart=null;}
+  if(allMetrics.length){
+    const colors=['#1a9e50','#0f7a3a','#2db870','#5acf8a','#8de0ad'];
+    const datasets=allClients.map((c,i)=>({label:c.name,data:allMetrics.map(m=>{const cl=m.clients.find(x=>x.id===c.id);return cl?cl.accuracy:null;}),borderColor:colors[i%colors.length],backgroundColor:'transparent',borderWidth:2,pointRadius:3,tension:.3}));
+    hospRoundsChart=new Chart(document.getElementById('hosp-rounds-chart'),{type:'line',data:{labels:allMetrics.map(m=>'R'+m.round),datasets},options:{...CDEF,scales:{x:xS(),y:yS(0,1,'#5a8a6e',true)}}});
+  }
+}
+
+/* ── Privacy page ── */
+function refreshPrivacyPage(){
+  if(privacyRep){
+    const p=privacyRep;
+    document.getElementById('priv-page-eps').textContent=p.epsilon;
+    document.getElementById('priv-page-delta').textContent=p.delta;
+    document.getElementById('priv-page-sigma').textContent=p.noise_multiplier;
+    document.getElementById('priv-page-mech').textContent=p.mechanism;
+    document.getElementById('priv-noise-per-round').textContent=(p.noise_multiplier*1.0).toFixed(4);
+  }
+  if(allMetrics.length){
+    if(privTradeoffChart){privTradeoffChart.destroy();privTradeoffChart=null;}
+    const nVals=[0.001,0.005,0.01,0.02,0.05,0.1,0.2];
+    const lastAcc=allMetrics[allMetrics.length-1].accuracy;
+    const aVals=nVals.map(n=>Math.max(0.5,lastAcc-n*2));
+    privTradeoffChart=new Chart(document.getElementById('privacy-tradeoff-chart'),{type:'line',
+      data:{labels:nVals.map(n=>n.toFixed(3)),datasets:[{label:'Estimated Accuracy',data:aVals,borderColor:'#1a9e50',backgroundColor:'rgba(26,158,80,.1)',borderWidth:2,pointRadius:5,pointBackgroundColor:'#1a9e50',tension:.3,fill:true}]},
+      options:{...CDEF,scales:{x:{...xS(),title:{display:true,text:'Noise Sigma',color:'#5a8a6e',font:{family:"'IBM Plex Mono'",size:10}}},y:yS(0,1,'#1a9e50',true)}}
+    });
+    if(privNoiseChart){privNoiseChart.destroy();privNoiseChart=null;}
+    privNoiseChart=new Chart(document.getElementById('privacy-noise-chart'),{type:'bar',
+      data:{labels:allMetrics.map(m=>'R'+m.round),datasets:[{label:'Accuracy',data:allMetrics.map(m=>m.accuracy),backgroundColor:'rgba(26,158,80,.25)',borderColor:'#1a9e50',borderWidth:2,borderRadius:4}]},
+      options:{...CDEF,plugins:{legend:{display:false}},scales:{x:{grid:{display:false},ticks:{color:'#5a8a6e',font:{family:"'IBM Plex Mono'",size:10}}},y:yS(0,1,'#5a8a6e',true)}}
+    });
+  }
+}
+
+/* ── Analytics page ── */
+function refreshAnalyticsPage(){
+  if(!allMetrics.length)return;
+  const first=allMetrics[0],last=allMetrics[allMetrics.length-1];
+  const gain=((last.accuracy-first.accuracy)*100).toFixed(1);
+  const lossDrop=(first.loss-last.loss).toFixed(4);
+  const convRd=allMetrics.find(m=>m.accuracy>=0.85);
+  const gap=centralAcc!=null?((centralAcc-last.accuracy)*100).toFixed(1)+'%':'--';
+  document.getElementById('ana-gain').textContent='+'+gain+'%';
+  document.getElementById('ana-loss-drop').textContent='-'+lossDrop;
+  document.getElementById('ana-conv').textContent=convRd?'Rd '+convRd.round:'N/A';
+  document.getElementById('ana-gap').textContent=gap;
+  if(centralAcc!=null)document.getElementById('ana-privacy-cost').textContent=gap;
+  const sumDiv=document.getElementById('ana-summary');
+  sumDiv.innerHTML=[['Total Rounds',allMetrics.length],['Final Accuracy',(last.accuracy*100).toFixed(2)+'%'],['Final Loss',last.loss.toFixed(4)],['Best Accuracy',(Math.max(...allMetrics.map(m=>m.accuracy))*100).toFixed(2)+'%'],['Centralised Acc',centralAcc!=null?(centralAcc*100).toFixed(2)+'%':'--'],['Accuracy Gain','+'+gain+'%']]
+    .map(([k,v])=>`<div style="display:flex;justify-content:space-between;border-bottom:1px solid var(--border);padding:9px 0;font-size:13px"><span style="color:var(--muted)">${k}</span><span style="font-family:var(--mono);font-weight:600;color:var(--accent)">${v}</span></div>`).join('');
+  if(anaConvChart){anaConvChart.destroy();anaConvChart=null;}
+  anaConvChart=new Chart(document.getElementById('ana-conv-chart'),{type:'line',
+    data:{labels:allMetrics.map(m=>'R'+m.round),datasets:[
+      {label:'Accuracy',data:allMetrics.map(m=>m.accuracy),borderColor:'#1a9e50',backgroundColor:'rgba(26,158,80,.1)',borderWidth:2.5,pointRadius:5,pointBackgroundColor:'#1a9e50',tension:.3,fill:true,yAxisID:'y'},
+      {label:'Loss',data:allMetrics.map(m=>m.loss),borderColor:'#e08c00',backgroundColor:'transparent',borderWidth:2,pointRadius:4,pointBackgroundColor:'#e08c00',tension:.3,fill:false,yAxisID:'y1',borderDash:[5,3]}
+    ]},
+    options:{...CDEF,interaction:{mode:'index',intersect:false},scales:{x:xS(),
+      y:{type:'linear',position:'left',min:0,max:1,grid:{color:GC},ticks:{color:'#1a9e50',font:{family:"'IBM Plex Mono'",size:10},callback:v=>(v*100).toFixed(0)+'%'}},
+      y1:{type:'linear',position:'right',grid:{drawOnChartArea:false},ticks:{color:'#e08c00',font:{family:"'IBM Plex Mono'",size:10},callback:v=>v.toFixed(2)}}}}
+  });
+  if(anaDeltaChart){anaDeltaChart.destroy();anaDeltaChart=null;}
+  const deltas=allMetrics.slice(1).map((m,i)=>((m.accuracy-allMetrics[i].accuracy)*100));
+  anaDeltaChart=new Chart(document.getElementById('ana-delta-chart'),{type:'bar',
+    data:{labels:allMetrics.slice(1).map(m=>'R'+m.round),datasets:[{label:'Acc Delta %',data:deltas,backgroundColor:deltas.map(d=>d>=0?'rgba(26,158,80,.3)':'rgba(214,59,85,.3)'),borderColor:deltas.map(d=>d>=0?'#1a9e50':'#d63b55'),borderWidth:2,borderRadius:4}]},
+    options:{...CDEF,plugins:{legend:{display:false}},scales:{x:{grid:{display:false},ticks:{color:'#5a8a6e',font:{family:"'IBM Plex Mono'",size:10}}},y:{grid:{color:GC},ticks:{color:'#5a8a6e',font:{family:"'IBM Plex Mono'",size:10},callback:v=>v.toFixed(1)+'%'}}}}
+  });
+  if(anaBarChart){anaBarChart.destroy();anaBarChart=null;}
+  const labels=['Federated'],vals=[last.accuracy],bgs=['rgba(26,158,80,.25)'],bcs=['#1a9e50'];
+  if(centralAcc!=null){labels.push('Centralised');vals.push(centralAcc);bgs.push('rgba(224,140,0,.25)');bcs.push('#e08c00');}
+  anaBarChart=new Chart(document.getElementById('ana-bar-chart'),{type:'bar',
+    data:{labels,datasets:[{data:vals,backgroundColor:bgs,borderColor:bcs,borderWidth:2,borderRadius:8}]},
+    options:{...CDEF,plugins:{legend:{display:false}},scales:{x:{grid:{display:false},ticks:{color:'#5a8a6e',font:{family:"'IBM Plex Mono'",size:11}}},y:yS(0,1,'#5a8a6e',true)}}
+  });
+}
+
+/* Training controls */
+async function startTraining(){
+  const n_clients=+document.getElementById('cfg-clients').value;
+  const n_rounds=+document.getElementById('cfg-rounds').value;
+  const local_epochs=+document.getElementById('cfg-epochs').value;
+  const noise_multiplier=+document.getElementById('cfg-noise').value/100;
+  accChart.data.labels=[];accChart.data.datasets[0].data=[];accChart.data.datasets[1].data=[];accChart.update();
+  barChart.data.datasets[0].data=[0,0];barChart.update();
+  knownLogs=0;knownRounds=0;allMetrics=[];allClients=[];centralAcc=null;privacyRep=null;
+  document.getElementById('round-strip').innerHTML='';
+  ['stat-acc','stat-loss','cmp-fed','cmp-cen'].forEach(id=>document.getElementById(id).textContent='--');
+  document.getElementById('stat-round').textContent='0 / 0';
+  setTrainingUI(true);setBadge('training');
+  try{
+    const resp = await fetch(API+'/api/train',{method:'POST',headers:{'Content-Type':'application/json'},credentials:'include',body:JSON.stringify({n_clients,n_rounds,local_epochs,noise_multiplier})});
+    if(resp.status===401){ alert('Session expired. Please log in again.'); window.location.href='/login'; return; }
+    if(!resp.ok){ const err=await resp.json().catch(()=>({error:'Unknown server error'})); setTrainingUI(false);setBadge('error'); alert('Training error: '+(err.error||resp.status)); return; }
+    poll(); pollTimer=setInterval(poll,500);
+  }catch(e){ setTrainingUI(false);setBadge('idle'); alert('Cannot reach backend.\nError: '+e.message); }
+}
+async function resetState(){await fetch(API+'/api/reset',{method:'POST',credentials:'include'});location.reload();}
+function setTrainingUI(t){
+  document.getElementById('btn-train').disabled=t;
+  document.getElementById('btn-reset').disabled=t;
+  document.getElementById('spinner').style.display=t?'block':'none';
+  document.getElementById('btn-label').textContent=t?'Training\u2026':'\u25b6 Start Training';
+  if(t) document.getElementById('btn-train').classList.add('spinning');
+  else{document.getElementById('btn-train').classList.remove('spinning');document.getElementById('btn-reset').disabled=false;}
+}
+
+window.addEventListener('DOMContentLoaded', async function(){
+  try {
+    const res = await fetch('/api/auth/me', {credentials:'include'});
+    if (!res.ok) { window.location.href = '/login'; return; }
+    const data = await res.json();
+    const u = data.user;
+    document.getElementById('user-info').textContent = String.fromCodePoint(0x1F464)+' '+u.username+' ('+u.role+')';
+  } catch(e) { console.error('Auth check failed:',e); window.location.href = '/login'; return; }
+  try { initCharts(); } catch(e){ console.error('initCharts failed:',e); alert('Dashboard init error: '+e.message); }
+});
+
+async function doLogout() {
+  if (!confirm('Are you sure you want to logout?')) return;
+  await fetch('/api/auth/logout', {method:'POST', credentials:'include'});
+  window.location.href = '/login';
+}
+
+</script>
+</body>
+</html>

@@ -1,0 +1,16 @@
+{
+  "admin": {
+    "username": "admin",
+    "password": "scrypt:32768:8:1$1kpXVMVDHJT9Zik5$a9b4dc0ab13de09d908b596ea7bb7e1fb4ca86220f8ab0e3c432ee0eadb1ee46f8774c39d7f9b1b53d9315f6d8032ab543eb4e66a24591712c6f900a37d3f859",
+    "role": "admin",
+    "created_at": "2026-04-21T05:29:33.776601",
+    "last_login": "2026-04-21T05:46:10.866930"
+  },
+  "syedbilal": {
+    "username": "syedbilal",
+    "password": "scrypt:32768:8:1$alu35Pstktr5wnK3$511040ef782324a1658f0fea8bde664ec8495c98eb2a82a967a53024e63e779f353eeadd2c18b2f8697827b0dcb454ebbe4972b6e4e887be75b4e5843b54b604",
+    "role": "user",
+    "created_at": "2026-04-21T05:44:29.158213",
+    "last_login": "2026-04-21T06:54:42.017174"
+  }
+}

@@ -1,0 +1,207 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1.0"/>
+<title>FedHealth — Login</title>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;600&family=DM+Sans:wght@400;600;700&display=swap" rel="stylesheet"/>
+<style>
+:root{--bg:#f0f7f2;--surface:#fff;--surface2:#e8f5ec;--border:#b6dcc2;--accent:#1a9e50;--accent2:#0f7a3a;--text:#0d2b18;--muted:#5a8a6e;--red:#d63b55}
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:'DM Sans',sans-serif;background:var(--bg);min-height:100vh;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:24px}
+body::before{content:'';position:fixed;inset:0;background-image:linear-gradient(rgba(26,158,80,.07) 1px,transparent 1px),linear-gradient(90deg,rgba(26,158,80,.07) 1px,transparent 1px);background-size:48px 48px;pointer-events:none}
+.brand{display:flex;align-items:center;gap:12px;margin-bottom:28px;z-index:1}
+.brand-icon{width:46px;height:46px;background:linear-gradient(135deg,var(--accent),var(--accent2));border-radius:12px;display:flex;align-items:center;justify-content:center;font-size:22px}
+.brand-name{font-family:'IBM Plex Mono',monospace;font-size:18px;font-weight:600;color:var(--accent);letter-spacing:.08em;text-transform:uppercase}
+.brand-sub{font-size:12px;color:var(--muted);margin-top:2px}
+.card{background:#fff;border:1px solid var(--border);border-radius:16px;padding:32px 36px;width:100%;max-width:400px;z-index:1;box-shadow:0 4px 32px rgba(26,158,80,.1)}
+.tabs{display:flex;gap:4px;background:var(--surface2);border-radius:8px;padding:4px;margin-bottom:24px}
+.tab{flex:1;padding:9px;text-align:center;font-family:'IBM Plex Mono',monospace;font-size:11px;font-weight:600;letter-spacing:.05em;text-transform:uppercase;border-radius:6px;cursor:pointer;color:var(--muted);border:none;background:transparent;transition:all .2s}
+.tab.active{background:#fff;color:var(--accent);box-shadow:0 1px 4px rgba(26,158,80,.15)}
+.form-group{margin-bottom:16px}
+.form-group label{display:block;font-family:'IBM Plex Mono',monospace;font-size:10px;text-transform:uppercase;letter-spacing:.1em;color:var(--muted);margin-bottom:6px}
+.form-group input{width:100%;padding:11px 14px;background:var(--surface2);border:1.5px solid var(--border);border-radius:8px;font-size:14px;color:var(--text);outline:none;transition:border-color .2s;font-family:'DM Sans',sans-serif}
+.form-group input:focus{border-color:var(--accent);background:#fff}
+.form-group input::placeholder{color:var(--muted)}
+.btn{width:100%;padding:13px;background:linear-gradient(135deg,var(--accent2),var(--accent));color:#fff;font-family:'IBM Plex Mono',monospace;font-size:13px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;border:none;border-radius:8px;cursor:pointer;margin-top:6px;display:flex;align-items:center;justify-content:center;gap:10px;transition:all .2s;box-shadow:0 0 20px rgba(26,158,80,.2)}
+.btn:hover:not(:disabled){transform:translateY(-1px);box-shadow:0 4px 24px rgba(26,158,80,.35)}
+.btn:disabled{opacity:.6;cursor:not-allowed;transform:none}
+.alert{padding:11px 14px;border-radius:8px;font-size:13px;margin-bottom:14px;display:none;align-items:center;gap:8px;font-family:'IBM Plex Mono',monospace}
+.alert.show-error{display:flex;background:rgba(214,59,85,.08);border:1px solid rgba(214,59,85,.3);color:var(--red)}
+.alert.show-success{display:flex;background:rgba(26,158,80,.08);border:1px solid rgba(26,158,80,.3);color:var(--accent2)}
+.spinner{width:14px;height:14px;border:2px solid rgba(255,255,255,.3);border-top-color:#fff;border-radius:50%;animation:spin .6s linear infinite;display:none}
+@keyframes spin{to{transform:rotate(360deg)}}
+.hint-box{background:var(--surface2);border:1px solid var(--border);border-radius:8px;padding:12px 14px;margin-top:18px;font-family:'IBM Plex Mono',monospace;font-size:11px;color:var(--muted)}
+.hint-box strong{color:var(--accent);font-size:10px;text-transform:uppercase;letter-spacing:.1em;display:block;margin-bottom:6px}
+.hint-row{display:flex;justify-content:space-between;margin-bottom:4px}
+.hint-val{color:var(--text);font-weight:600}
+.strength-bar{height:3px;background:var(--border);border-radius:2px;margin-top:5px;overflow:hidden}
+.strength-fill{height:100%;border-radius:2px;width:0%;transition:all .3s}
+</style>
+</head>
+<body>
+<div class="brand">
+  <div class="brand-icon">&#127973;</div>
+  <div>
+    <div class="brand-name">FedHealth</div>
+    <div class="brand-sub">Federated Learning Healthcare Analytics</div>
+  </div>
+</div>
+
+<div class="card">
+  <div class="tabs">
+    <button class="tab active" id="tab-login" onclick="switchTab('login')">&#128274; Login</button>
+    <button class="tab" id="tab-reg" onclick="switchTab('register')">&#43; Register</button>
+  </div>
+
+  <div class="alert" id="alert"></div>
+
+  <!-- LOGIN -->
+  <div id="login-section">
+    <div class="form-group">
+      <label>Username</label>
+      <input type="text" id="l-user" placeholder="Enter username" autocomplete="username"/>
+    </div>
+    <div class="form-group">
+      <label>Password</label>
+      <input type="password" id="l-pass" placeholder="Enter password" autocomplete="current-password" onkeydown="if(event.key==='Enter')doLogin()"/>
+    </div>
+    <button class="btn" id="btn-login" onclick="doLogin()">
+      <span class="spinner" id="spin-login"></span>
+      <span id="lbl-login">&#128274; Sign In</span>
+    </button>
+    <div class="hint-box">
+      <strong>&#128273; Default Credentials</strong>
+      <div class="hint-row"><span>Username</span><span class="hint-val">admin</span></div>
+      <div class="hint-row"><span>Password</span><span class="hint-val">admin123</span></div>
+    </div>
+  </div>
+
+  <!-- REGISTER -->
+  <div id="register-section" style="display:none">
+    <div class="form-group">
+      <label>Username</label>
+      <input type="text" id="r-user" placeholder="Min 3 characters" autocomplete="username"/>
+    </div>
+    <div class="form-group">
+      <label>Password</label>
+      <input type="password" id="r-pass" placeholder="Min 6 characters" autocomplete="new-password" oninput="checkStr(this.value)"/>
+      <div class="strength-bar"><div class="strength-fill" id="str-fill"></div></div>
+      <div style="font-size:11px;color:var(--muted);margin-top:4px;font-family:'IBM Plex Mono',monospace" id="str-lbl">Enter a password</div>
+    </div>
+    <div class="form-group">
+      <label>Confirm Password</label>
+      <input type="password" id="r-confirm" placeholder="Repeat password" autocomplete="new-password" onkeydown="if(event.key==='Enter')doRegister()"/>
+    </div>
+    <button class="btn" id="btn-reg" onclick="doRegister()">
+      <span class="spinner" id="spin-reg"></span>
+      <span id="lbl-reg">&#10003; Create Account</span>
+    </button>
+  </div>
+</div>
+
+<script>
+function switchTab(t) {
+  document.getElementById('login-section').style.display    = t==='login'    ? 'block' : 'none';
+  document.getElementById('register-section').style.display = t==='register' ? 'block' : 'none';
+  document.getElementById('tab-login').classList.toggle('active', t==='login');
+  document.getElementById('tab-reg').classList.toggle('active',   t==='register');
+  clearAlert();
+}
+
+function showAlert(msg, type) {
+  const a = document.getElementById('alert');
+  a.textContent = (type==='error' ? '✕ ' : '✓ ') + msg;
+  a.className = 'alert show-' + type;
+}
+function clearAlert() {
+  document.getElementById('alert').className = 'alert';
+}
+
+function checkStr(p) {
+  let s=0;
+  if(p.length>=6)s++; if(p.length>=10)s++;
+  if(/[A-Z]/.test(p))s++; if(/[0-9]/.test(p))s++;
+  if(/[^A-Za-z0-9]/.test(p))s++;
+  const f=document.getElementById('str-fill');
+  const cols=['#d63b55','#e08c00','#e08c00','#1a9e50','#0f7a3a'];
+  const labs=['Very Weak','Weak','Fair','Strong','Very Strong'];
+  f.style.width=(s/5*100)+'%';
+  f.style.background=cols[s-1]||'#d63b55';
+  document.getElementById('str-lbl').textContent=s>0?labs[s-1]:'Enter a password';
+}
+
+async function doLogin() {
+  clearAlert();
+  const user = document.getElementById('l-user').value.trim();
+  const pass = document.getElementById('l-pass').value;
+  if(!user||!pass){ showAlert('Please enter username and password.','error'); return; }
+
+  const btn=document.getElementById('btn-login');
+  document.getElementById('spin-login').style.display='block';
+  document.getElementById('lbl-login').textContent='Signing in...';
+  btn.disabled=true;
+
+  try {
+    const res = await fetch('/api/auth/login', {
+      method:'POST',
+      headers:{'Content-Type':'application/json'},
+      credentials:'include',
+      body: JSON.stringify({username:user, password:pass})
+    });
+    const data = await res.json();
+    if(res.ok) {
+      showAlert('Login successful! Redirecting...','success');
+      setTimeout(()=>{ window.location.href='/'; }, 700);
+    } else {
+      showAlert(data.error||'Login failed.','error');
+      btn.disabled=false;
+      document.getElementById('spin-login').style.display='none';
+      document.getElementById('lbl-login').textContent='Sign In';
+    }
+  } catch(e) {
+    showAlert('Cannot reach server. Make sure Flask is running.','error');
+    btn.disabled=false;
+    document.getElementById('spin-login').style.display='none';
+    document.getElementById('lbl-login').textContent='Sign In';
+  }
+}
+
+async function doRegister() {
+  clearAlert();
+  const user    = document.getElementById('r-user').value.trim();
+  const pass    = document.getElementById('r-pass').value;
+  const confirm = document.getElementById('r-confirm').value;
+  if(!user||!pass||!confirm){ showAlert('All fields are required.','error'); return; }
+  if(pass!==confirm){ showAlert('Passwords do not match.','error'); return; }
+  if(pass.length<6){ showAlert('Password must be at least 6 characters.','error'); return; }
+
+  const btn=document.getElementById('btn-reg');
+  document.getElementById('spin-reg').style.display='block';
+  document.getElementById('lbl-reg').textContent='Creating...';
+  btn.disabled=true;
+
+  try {
+    const res = await fetch('/api/auth/register', {
+      method:'POST',
+      headers:{'Content-Type':'application/json'},
+      credentials:'include',
+      body: JSON.stringify({username:user, password:pass, confirm:confirm})
+    });
+    const data = await res.json();
+    if(res.ok) {
+      showAlert('Account created! You can now log in.','success');
+      setTimeout(()=>switchTab('login'), 1500);
+    } else {
+      showAlert(data.error||'Registration failed.','error');
+    }
+  } catch(e) {
+    showAlert('Cannot reach server.','error');
+  }
+  btn.disabled=false;
+  document.getElementById('spin-reg').style.display='none';
+  document.getElementById('lbl-reg').textContent='Create Account';
+}
+</script>
+</body>
+</html>

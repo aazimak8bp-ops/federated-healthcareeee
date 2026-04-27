@@ -1,0 +1,5 @@
+backend/supabase_config.py
+__pycache__/
+*.pyc
+*.npy
+.env
